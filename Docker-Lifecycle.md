@@ -4,7 +4,8 @@
 
 Docker containers follow a well-defined lifecycle with distinct states that allow for efficient resource management and container orchestration. Understanding this lifecycle is crucial for effective Docker container management.
 
-![Docker Lifecycle Diagram](https://via.placeholder.com/600x400?text=Docker+Lifecycle+States)
+<img width="672" height="349" alt="image" src="https://github.com/user-attachments/assets/fee52904-b894-45bd-820a-abcbfb99c5fd" />
+
 
 ## Container States
 
