@@ -1,4 +1,4 @@
-# Intro Lab: Docker Compose
+# Intro Lab: Docker Compose Basics
 
 ## 1. Lab Overview
 Learn what Docker Compose is and build a simple multi‑container application (a Python web app + Redis). You'll write a `docker-compose.yml`, bring the stack up, inspect containers, view logs, make a code change (in dev mode), and tear everything down safely.
@@ -79,14 +79,20 @@ mkdir compose-lab
 cd compose-lab
 ```
 
-**Verify:** Folder exists and you're inside it (`cd` shows the path). On Windows `dir` should be empty initially.
+**Verify:** 
+- Run `cd` (shows current directory path - should end with `compose-lab`)
+- Run `dir` (should show empty directory or just `.` and `..`)
 
 **Troubleshoot:** If `mkdir` fails, ensure you have permissions on the drive (avoid protected system paths).
 
 ### Step 2: Create `app.py`
 **Why:** This is the Python Flask application that will connect to Redis and increment a counter. Keeping code minimal highlights Compose networking (service name DNS) rather than app complexity.
 
-**Do:** Create `app.py` with:
+**Do:** 
+1. Open a text editor (Notepad, VS Code, etc.)
+2. Copy and paste this code:
+
+Create `app.py` with:
 ```python
 from flask import Flask
 import os
@@ -108,8 +114,11 @@ if __name__ == "__main__":
     app.run(host="0.0.0.0", port=8000)
 ```
 
+3. Save the file as `app.py` in your `compose-lab` directory
+
 **Verify:**
-- File saved in the same directory (`compose-lab`).
+- Run `dir` and you should see `app.py` listed
+- File size should be around 600+ bytes
 - (Optional) Run a quick syntax check (outside container) if Python is installed: `python -m py_compile app.py` (should produce no output).
 
 **Troubleshoot:** `ModuleNotFoundError` later? Likely missing dependency in `requirements.txt` or network issue reaching Redis (check service names).
@@ -118,12 +127,17 @@ if __name__ == "__main__":
 **Why:** Pin dependencies for reproducible image builds and caching efficiency.
 
 **Do:**
+1. Open a text editor 
+2. Type exactly these two lines:
 ```text
 flask==3.0.3
 redis==5.0.1
 ```
+3. Save as `requirements.txt` in your `compose-lab` directory
 
-**Verify:** Open file; two lines present; no trailing spaces (not critical but clean).
+**Verify:** 
+- Run `dir` and see both `app.py` and `requirements.txt` 
+- Open the file - should have exactly two lines with no extra spaces
 
 **Troubleshoot:** If build later fails on `pip install`, check spelling or version availability (`pip install redis==5.0.1` locally to confirm).
 
@@ -131,6 +145,8 @@ redis==5.0.1
 **Why:** Defines the image for the `web` service—what runtime, dependencies, and command it uses. We separate build context from runtime. Using `python:3.12-slim` keeps image smaller than full `python`.
 
 **Do:**
+1. Open a text editor
+2. Copy and paste this content:
 ```Dockerfile
 # Simple production-like image (no dev tools baked in)
 FROM python:3.12-slim
@@ -141,8 +157,11 @@ COPY app.py .
 EXPOSE 8000
 CMD ["python", "app.py"]
 ```
+3. Save as `Dockerfile` (no extension) in your `compose-lab` directory
 
-**Verify:** `docker build .` (optional) should succeed; but Compose will also build it.
+**Verify:** 
+- Run `dir` - should now see 3 files: `app.py`, `requirements.txt`, `Dockerfile`
+- `docker build .` (optional) should succeed; but Compose will also build it.
 
 **Troubleshoot:** If build fails at dependency step, ensure network access (proxy/firewall) or adjust base image (try `python:3.12-bookworm` for more system libs).
 
@@ -150,6 +169,8 @@ CMD ["python", "app.py"]
 **Why:** Declaratively describes how containers (services) relate: build instruction, runtime configuration, ports, volumes, dependencies, and data persistence.
 
 **Do:**
+1. Open a text editor
+2. **IMPORTANT:** Copy and paste this EXACTLY (YAML is sensitive to indentation - use spaces, not tabs):
 ```yaml
 services:
   web:
@@ -175,8 +196,11 @@ services:
 volumes:
   redis_data:
 ```
+3. Save as `docker-compose.yml` in your `compose-lab` directory
 
-**Verify:** Run a config validation:
+**Verify:** 
+- Run `dir` - should now see 4 files total
+- Run this validation command:
 ```cmd
 docker compose config
 ```
@@ -188,21 +212,33 @@ It should output a normalized version of your file without errors.
 **Why:** Build images (if needed) and start the multi‑container stack with one command. `--build` ensures rebuild if Dockerfile changed.
 
 **Do:**
+1. Ensure you're in the `compose-lab` directory (`cd` should show the path)
+2. Run this command (it will take 1-2 minutes first time):
 ```cmd
 docker compose up --build
 ```
+3. **Wait and watch the logs** - you'll see:
+   - Building the web service 
+   - Downloading Redis image
+   - Starting containers
+   - Redis: `* Ready to accept connections`
+   - Flask: `* Running on all addresses (0.0.0.0)`
 
 **Verify:**
-- Logs show Redis starting (`* Ready to accept connections`).
-- Flask logs show it serving on `0.0.0.0:8000`.
-- Visiting `http://localhost:8000` returns the message and a count that increments on refresh.
+1. Leave the terminal running (don't close it)
+2. Open a web browser 
+3. Go to: `http://localhost:8000`
+4. You should see: "Hello from Docker Compose! Page viewed 1 times."
+5. Refresh the page - the number should increase each time
 
 **Troubleshoot:**
 - Port conflict: Change left side of `8000:8000` to free port (e.g., `8080:8000`).
 - Redis connection errors: Check service name matches `REDIS_HOST` (should be `redis`).
 - Build cache issues: Use `docker compose build --no-cache`.
 
-**Detached Mode (Optional):**
+**To Stop:** Press `Ctrl+C` in the terminal
+
+**Detached Mode (runs in background):**
 ```cmd
 docker compose up -d --build
 ```
