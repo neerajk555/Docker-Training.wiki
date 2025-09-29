@@ -39,11 +39,26 @@ The Flask app stores a page view counter in Redis.
 ---
 ## 4. Prerequisites
 - Installed: Docker Engine + Docker Compose Plugin (Docker Desktop covers this on Windows/macOS)
-- Command shell: `cmd.exe` (Windows) or any POSIX shell (concepts identical)
+- Command shell: `cmd.exe` (Windows) or any POSIX shell like `bash` (Ubuntu/Linux)
 - Basic knowledge of Docker images & containers
 
+**For Ubuntu users:** Install Docker if not already done:
+```bash
+# Update package index
+sudo apt update
+
+# Install Docker (if not installed)
+sudo apt install docker.io docker-compose-plugin
+
+# Add your user to docker group (to avoid sudo)
+sudo usermod -aG docker $USER
+
+# Log out and back in, then test
+docker --version
+```
+
 Verify compose is available:
-```cmd
+```bash
 docker compose version
 ```
 
@@ -74,22 +89,31 @@ Legend:
 **Why:** Keep all related files isolated; Compose will derive a default project name from this folder.
 
 **Do:**
+Windows:
 ```cmd
 mkdir compose-lab
 cd compose-lab
 ```
 
-**Verify:** 
-- Run `cd` (shows current directory path - should end with `compose-lab`)
-- Run `dir` (should show empty directory or just `.` and `..`)
+Ubuntu/Linux:
+```bash
+mkdir compose-lab
+cd compose-lab
+```
 
-**Troubleshoot:** If `mkdir` fails, ensure you have permissions on the drive (avoid protected system paths).
+**Verify:** 
+- Run `pwd` (Ubuntu) or `cd` (Windows) to see current directory path - should end with `compose-lab`
+- Run `ls` (Ubuntu) or `dir` (Windows) - should show empty directory
+
+**Troubleshoot:** If `mkdir` fails, ensure you have permissions in the current directory (avoid system protected paths).
 
 ### Step 2: Create `app.py`
 **Why:** This is the Python Flask application that will connect to Redis and increment a counter. Keeping code minimal highlights Compose networking (service name DNS) rather than app complexity.
 
 **Do:** 
-1. Open a text editor (Notepad, VS Code, etc.)
+1. Open a text editor:
+   - **Ubuntu:** `nano app.py` or `code app.py` (VS Code) or `gedit app.py`
+   - **Windows:** Notepad, VS Code, etc.
 2. Copy and paste this code:
 
 Create `app.py` with:
@@ -115,11 +139,12 @@ if __name__ == "__main__":
 ```
 
 3. Save the file as `app.py` in your `compose-lab` directory
+   - **Ubuntu:** If using `nano`, press `Ctrl+X`, then `Y`, then `Enter`
 
 **Verify:**
-- Run `dir` and you should see `app.py` listed
-- File size should be around 600+ bytes
-- (Optional) Run a quick syntax check (outside container) if Python is installed: `python -m py_compile app.py` (should produce no output).
+- Run `ls` (Ubuntu) or `dir` (Windows) and you should see `app.py` listed
+- Check file size: `ls -la` (Ubuntu) or `dir` (Windows) - should be around 600+ bytes
+- (Optional) Run a quick syntax check if Python is installed: `python3 -m py_compile app.py` (Ubuntu) or `python -m py_compile app.py` (Windows)
 
 **Troubleshoot:** `ModuleNotFoundError` later? Likely missing dependency in `requirements.txt` or network issue reaching Redis (check service names).
 
@@ -127,7 +152,9 @@ if __name__ == "__main__":
 **Why:** Pin dependencies for reproducible image builds and caching efficiency.
 
 **Do:**
-1. Open a text editor 
+1. Open a text editor:
+   - **Ubuntu:** `nano requirements.txt` or `echo -e "flask==3.0.3\nredis==5.0.1" > requirements.txt`
+   - **Windows:** Use text editor of choice
 2. Type exactly these two lines:
 ```text
 flask==3.0.3
@@ -136,8 +163,8 @@ redis==5.0.1
 3. Save as `requirements.txt` in your `compose-lab` directory
 
 **Verify:** 
-- Run `dir` and see both `app.py` and `requirements.txt` 
-- Open the file - should have exactly two lines with no extra spaces
+- Run `ls` (Ubuntu) or `dir` (Windows) and see both `app.py` and `requirements.txt` 
+- Check content: `cat requirements.txt` (Ubuntu) or open file (Windows) - should have exactly two lines
 
 **Troubleshoot:** If build later fails on `pip install`, check spelling or version availability (`pip install redis==5.0.1` locally to confirm).
 
@@ -145,8 +172,25 @@ redis==5.0.1
 **Why:** Defines the image for the `web` service—what runtime, dependencies, and command it uses. We separate build context from runtime. Using `python:3.12-slim` keeps image smaller than full `python`.
 
 **Do:**
-1. Open a text editor
-2. Copy and paste this content:
+1. Create the Dockerfile:
+   - **Ubuntu:** `nano Dockerfile` or use the cat command below
+   - **Windows:** Use text editor of choice
+
+**Ubuntu Quick Method:**
+```bash
+cat > Dockerfile << 'EOF'
+# Simple production-like image (no dev tools baked in)
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY app.py .
+EXPOSE 8000
+CMD ["python", "app.py"]
+EOF
+```
+
+2. **Manual Method** - Copy and paste this content:
 ```Dockerfile
 # Simple production-like image (no dev tools baked in)
 FROM python:3.12-slim
@@ -160,8 +204,8 @@ CMD ["python", "app.py"]
 3. Save as `Dockerfile` (no extension) in your `compose-lab` directory
 
 **Verify:** 
-- Run `dir` - should now see 3 files: `app.py`, `requirements.txt`, `Dockerfile`
-- `docker build .` (optional) should succeed; but Compose will also build it.
+- Run `ls` (Ubuntu) or `dir` (Windows) - should now see 3 files: `app.py`, `requirements.txt`, `Dockerfile`
+- Optional test: `docker build .` should succeed
 
 **Troubleshoot:** If build fails at dependency step, ensure network access (proxy/firewall) or adjust base image (try `python:3.12-bookworm` for more system libs).
 
@@ -169,8 +213,40 @@ CMD ["python", "app.py"]
 **Why:** Declaratively describes how containers (services) relate: build instruction, runtime configuration, ports, volumes, dependencies, and data persistence.
 
 **Do:**
-1. Open a text editor
-2. **IMPORTANT:** Copy and paste this EXACTLY (YAML is sensitive to indentation - use spaces, not tabs):
+1. Create the docker-compose.yml:
+   - **Ubuntu:** `nano docker-compose.yml` or use the cat command below
+   - **Windows:** Use text editor of choice
+
+**Ubuntu Quick Method:**
+```bash
+cat > docker-compose.yml << 'EOF'
+services:
+  web:
+    build: .
+    container_name: compose_web
+    ports:
+      - "8000:8000"         # host:container
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    volumes:
+      - ./app.py:/app/app.py:ro  # Hot reload by restarting (simple dev tweak)
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    container_name: compose_redis
+    # No port published externally; accessible inside Compose network by name 'redis'
+    volumes:
+      - redis_data:/data
+
+volumes:
+  redis_data:
+EOF
+```
+
+2. **Manual Method** - Copy and paste this EXACTLY (YAML is sensitive to indentation - use spaces, not tabs):
 ```yaml
 services:
   web:
@@ -199,9 +275,9 @@ volumes:
 3. Save as `docker-compose.yml` in your `compose-lab` directory
 
 **Verify:** 
-- Run `dir` - should now see 4 files total
+- Run `ls` (Ubuntu) or `dir` (Windows) - should now see 4 files total
 - Run this validation command:
-```cmd
+```bash
 docker compose config
 ```
 It should output a normalized version of your file without errors.
@@ -212,9 +288,11 @@ It should output a normalized version of your file without errors.
 **Why:** Build images (if needed) and start the multi‑container stack with one command. `--build` ensures rebuild if Dockerfile changed.
 
 **Do:**
-1. Ensure you're in the `compose-lab` directory (`cd` should show the path)
+1. Ensure you're in the `compose-lab` directory:
+   - **Ubuntu:** `pwd` should show path ending in `compose-lab`
+   - **Windows:** `cd` should show the path
 2. Run this command (it will take 1-2 minutes first time):
-```cmd
+```bash
 docker compose up --build
 ```
 3. **Wait and watch the logs** - you'll see:
@@ -239,7 +317,7 @@ docker compose up --build
 **To Stop:** Press `Ctrl+C` in the terminal
 
 **Detached Mode (runs in background):**
-```cmd
+```bash
 docker compose up -d --build
 ```
 
