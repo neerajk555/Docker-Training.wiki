@@ -1,5 +1,3 @@
-# What is a Dockerfile? Complete Guide
-
 ## 📋 Table of Contents
 1. [What is a Dockerfile?](#what-is-a-dockerfile)
 2. [Lay Man's Analogy](#laymans-analogy)
