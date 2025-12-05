@@ -492,18 +492,6 @@ CMD ["python", "app.py"]
 
 ---
 
-## Next Steps (When Ready)
-
-Once you're comfortable with this basic exercise, explore:
-- Multi-stage builds to reduce image size
-- Using `.dockerignore` file to exclude files
-- Building web applications (Flask, Django)
-- Working with databases in Docker
-- Docker Compose for multi-container apps
-- Best practices and optimization techniques
-
----
-
 ## Quick Reference: Docker Commands
 
 ```bash
