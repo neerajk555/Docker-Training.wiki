@@ -107,7 +107,7 @@ Create: `src/main/resources/application.properties`
 
 ```properties
 # Server Configuration
-server.port=8080
+server.port=8888
 
 # Database Configuration
 spring.datasource.url=jdbc:mysql://db:3306/javadb
@@ -224,8 +224,8 @@ WORKDIR /app
 # Copy JAR from builder stage
 COPY --from=builder /app/target/*.jar app.jar
 
-# Expose port 8080 (Java app port)
-EXPOSE 8080
+# Expose port 8888 (Java app port)
+EXPOSE 8888
 
 # Run the application
 CMD ["java", "-jar", "app.jar"]
@@ -261,7 +261,7 @@ services:
     build: .
     container_name: java-app
     ports:
-      - "8080:8080"
+      - "8888:8888"
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/javadb
       SPRING_DATASOURCE_USERNAME: javauser
@@ -376,7 +376,7 @@ docker-compose ps
 **Expected output:**
 ```
 NAME              SERVICE   STATUS           PORTS
-java-app          app       Up 2 minutes     0.0.0.0:8080->8080/tcp
+java-app          app       Up 2 minutes     0.0.0.0:8888->8888/tcp
 mysql-db          db        Up 2 minutes     0.0.0.0:3306->3306/tcp
 ```
 
@@ -387,7 +387,7 @@ mysql-db          db        Up 2 minutes     0.0.0.0:3306->3306/tcp
 ### Test the API
 ```bash
 # Home endpoint
-curl http://localhost:8080/
+curl http://localhost:8888/
 ```
 
 **Response:**
@@ -400,7 +400,7 @@ curl http://localhost:8080/
 
 ### Health Check
 ```bash
-curl http://localhost:8080/health
+curl http://localhost:8888/health
 ```
 
 **Response:**
@@ -504,7 +504,7 @@ services:
     
     # Ports: external:internal
     ports:
-      - "8080:8080"
+      - "8888:8888"
     
     # Environment variables
     environment:
@@ -547,7 +547,7 @@ services:
     
     # Health check for the application
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:8888/health"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -829,7 +829,7 @@ services:
     
     # Expose debug port
     ports:
-      - "8080:8080"
+      - "8888:8888"
       - "5005:5005"  # Java debug port
     
     # More verbose environment
@@ -868,7 +868,7 @@ docker-compose logs -f
 
 | Service | URL | Purpose |
 |---------|-----|---------|
-| Java App | http://localhost:8080 | Main API |
+| Java App | http://localhost:8888 | Main API |
 | MySQL | localhost:3306 | Direct DB access |
 
 ---
@@ -1030,7 +1030,7 @@ java-docker-app/
 ```yaml
 # Change in docker-compose.yml
 ports:
-  - "9000:8080"  # Access on 9000
+  - "9000:8888"  # Access on 9000
 ```
 
 ### Problem: "Cannot connect to database"
@@ -1092,19 +1092,3 @@ docker-compose up -d --build app        # Rebuild & restart one
 docker stats                            # Resource usage
 docker-compose events                   # Watch events
 ```
-
----
-
-## Conclusion
-
-You've learned:
-✅ Basic Docker Compose setup with Java  
-✅ Multi-container orchestration  
-✅ Database configuration and initialization  
-✅ Health checks and container dependencies  
-✅ Volumes for persistent storage  
-✅ Networks for inter-container communication  
-✅ Resource limits and deployment best practices  
-✅ Advanced features (PhpMyAdmin, overrides, production setup)  
-✅ Professional debugging and troubleshooting  
-
