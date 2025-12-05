@@ -5,10 +5,9 @@ Learn Docker Compose by building a complete Java Spring Boot application with My
 
 ## What We're Building
 
-A professional 3-container setup:
+A professional 2-container setup:
 1. **Java Web App** - Spring Boot REST API
 2. **MySQL Database** - Persistent data storage
-3. **phpMyAdmin** - Database management UI (optional bonus)
 
 **Bonus Advanced Features:**
 - Health checks (verify containers are healthy)
@@ -612,34 +611,7 @@ services:
         reservations:
           cpus: '0.5'
           memory: 512M
-  
 
-  # PhpMyAdmin - Database GUI (Optional)
-  phpmyadmin:
-    image: phpmyadmin:5.2
-    container_name: phpmyadmin
-    
-    # Environment variables
-    environment:
-      PMA_HOST: db
-      PMA_USER: javauser
-      PMA_PASSWORD: javapassword
-      PMA_DATABASE: javadb
-    
-    # Ports
-    ports:
-      - "8081:80"
-    
-    # Network connection
-    networks:
-      - app-network
-    
-    # Wait for database
-    depends_on:
-      - db
-    
-    # Restart policy
-    restart: unless-stopped
 
 
 # Define named volumes
@@ -701,11 +673,6 @@ volumes:
 ```
 - Different volumes for different purposes
 - Some are named (persistent), some are bind mounts (local)
-
-#### **4. PhpMyAdmin Container**
-- Web UI to manage MySQL
-- Access at http://localhost:8081
-- Depends on database being ready
 
 ---
 
@@ -902,7 +869,6 @@ docker-compose logs -f
 | Service | URL | Purpose |
 |---------|-----|---------|
 | Java App | http://localhost:8080 | Main API |
-| PhpMyAdmin | http://localhost:8081 | Database UI |
 | MySQL | localhost:3306 | Direct DB access |
 
 ---
@@ -1142,4 +1108,3 @@ You've learned:
 ✅ Advanced features (PhpMyAdmin, overrides, production setup)  
 ✅ Professional debugging and troubleshooting  
 
-**You're now ready to deploy enterprise Java applications with Docker Compose!** 🚀
