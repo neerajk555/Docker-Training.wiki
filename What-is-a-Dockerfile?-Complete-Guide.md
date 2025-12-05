@@ -1,3 +1,5 @@
+# What is a Dockerfile? Complete Guide
+
 ## 📋 Table of Contents
 1. [What is a Dockerfile?](#what-is-a-dockerfile)
 2. [Lay Man's Analogy](#laymans-analogy)
@@ -537,54 +539,6 @@ docker rm my-app-container
 ```bash
 docker rmi my-app:1.0
 ```
-
----
-
-## Advanced Concepts (Quick Reference)
-
-### Multi-Stage Builds
-
-Build with one image, run with another (smaller, cleaner):
-
-```dockerfile
-# Stage 1: Build stage
-FROM node:16 AS builder
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-COPY . .
-RUN npm run build
-
-# Stage 2: Runtime stage
-FROM node:16-alpine
-WORKDIR /app
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/node_modules ./node_modules
-CMD ["node", "dist/index.js"]
-```
-
-### .dockerignore File
-
-Like `.gitignore`, tells Docker what NOT to copy:
-
-```
-node_modules/
-.git
-.env
-__pycache__/
-*.log
-```
-
-### Build Arguments (ARG)
-
-Make Dockerfile flexible:
-
-```dockerfile
-ARG NODE_VERSION=16
-FROM node:${NODE_VERSION}
-```
-
-Build with: `docker build --build-arg NODE_VERSION=14 .`
 
 ---
 
