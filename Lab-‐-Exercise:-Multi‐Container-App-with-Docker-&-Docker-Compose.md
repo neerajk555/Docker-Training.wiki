@@ -1,17 +1,30 @@
-# Exercise: Multi-Container App with Docker & Docker Compose
+# Walkthrough: Multi-Container App with Docker & Docker Compose
  
-## Goal
+This is a guided, fully-solved walkthrough. Every file's complete contents are given — just create each file in VS Code and paste in the code shown. By the end you'll have a Vite frontend and a Node backend running in separate containers, built and started entirely through Docker Compose.
  
-Build a small full-stack app with **separate Dockerfiles** for frontend and backend, then wire them together with **Docker Compose**. By the end, you'll have a frontend, a backend API, and a database all running as separate containers that can talk to each other.
+**Time estimate:** 30–40 minutes
+**Tools:** VS Code, Docker Desktop (or Docker Engine + Compose plugin)
  
-**Time estimate:** 45–60 minutes
-**Prerequisites:** Docker Desktop (or Docker Engine + Compose plugin) installed, basic command line familiarity
+Check Docker is ready before starting:
+```bash
+docker compose version
+```
  
 ---
  
-## Part 1 — Scaffold the project
+## Step 1: Create the project folder
  
-Create this folder structure:
+Open a terminal (VS Code's integrated terminal is fine: **Terminal → New Terminal**) and run:
+ 
+```bash
+mkdir -p exercise-app/backend exercise-app/frontend
+cd exercise-app
+code .
+```
+ 
+`code .` opens the folder in VS Code. You should now see an empty `backend` folder and an empty `frontend` folder in the Explorer sidebar on the left.
+ 
+Final structure you're building toward:
  
 ```
 exercise-app/
@@ -23,100 +36,296 @@ exercise-app/
 └── frontend/
     ├── Dockerfile
     ├── package.json
+    ├── vite.config.js
     └── index.html
-```
- 
-**Task 1.1:** Create the folders above.
- 
-**Task 1.2:** In `backend/server.js`, write a tiny Node HTTP server that responds to `GET /api/hello` with JSON like `{ "message": "Hello from the backend!" }`. Use plain `http` module or Express — your choice.
- 
-**Task 1.3:** In `backend/package.json`, add a `start` script that runs your server, and list any dependencies (e.g. `express`) if you used them.
- 
-**Task 1.4:** In `frontend/index.html`, write a page with a button. When clicked, it should `fetch()` the backend's `/api/hello` endpoint and display the result on the page.
- 
-> 💡 Don't worry about making this pretty — the point of this exercise is the Docker setup, not the app itself.
- 
----
- 
-## Part 2 — Write the Dockerfiles
- 
-**Task 2.1:** Write `backend/Dockerfile` that:
-- Uses a Node base image
-- Copies `package.json` first and runs `npm install` (before copying the rest of the code — think about *why* this order matters for build caching)
-- Copies the rest of the source
-- Exposes the port your server listens on
-- Runs `npm start` as the container command
-**Task 2.2:** Write `frontend/Dockerfile` that serves `index.html` using **nginx**. You'll need to:
-- Use the `nginx:alpine` base image
-- Copy `index.html` into `/usr/share/nginx/html`
-- Expose port 80
-**Checkpoint:** Build each image manually to confirm they work before moving to Compose:
-```bash
-docker build -t exercise-backend ./backend
-docker build -t exercise-frontend ./frontend
+    └── src/
+        └── main.js
 ```
  
 ---
  
-## Part 3 — Write docker-compose.yml
+## Step 2: Create the backend files
  
-**Task 3.1:** Write a `docker-compose.yml` with two services, `backend` and `frontend`, each pointing at its own `build.context`.
+### 2.1 — `backend/package.json`
  
-**Task 3.2:** Map ports so you can reach:
-- The backend at `http://localhost:5000`
-- The frontend at `http://localhost:3000`
-**Task 3.3:** Run everything:
+In VS Code's Explorer, right-click the `backend` folder → **New File** → name it `package.json`. Paste:
+ 
+```json
+{
+  "name": "exercise-backend",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "cors": "^2.8.5"
+  }
+}
+```
+ 
+`cors` is included because the frontend (port 5173) and backend (port 3000) are different origins — without CORS enabled, the browser will block the fetch.
+ 
+### 2.2 — `backend/server.js`
+ 
+Right-click `backend` → **New File** → `server.js`. Paste:
+ 
+```js
+const express = require('express');
+const cors = require('cors');
+ 
+const app = express();
+const PORT = process.env.PORT || 3000;
+ 
+app.use(cors());
+ 
+app.get('/api/hello', (req, res) => {
+  res.json({ message: 'Hello from the backend!' });
+});
+ 
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`Backend listening on port ${PORT}`);
+});
+```
+ 
+Note `'0.0.0.0'` as the listen host — this is required inside a container. If you listen on `localhost` only, Docker's port mapping can't reach the server from outside the container.
+ 
+### 2.3 — `backend/Dockerfile`
+ 
+Right-click `backend` → **New File** → `Dockerfile` (no extension). Paste:
+ 
+```dockerfile
+FROM node:20-alpine
+ 
+WORKDIR /app
+ 
+COPY package*.json ./
+RUN npm install
+ 
+COPY . .
+ 
+EXPOSE 3000
+ 
+CMD ["npm", "start"]
+```
+ 
+---
+ 
+## Step 3: Create the frontend files
+ 
+### 3.1 — `frontend/package.json`
+ 
+Right-click `frontend` → **New File** → `package.json`. Paste:
+ 
+```json
+{
+  "name": "exercise-frontend",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  }
+}
+```
+ 
+`--host` here is the Vite CLI equivalent of binding to `0.0.0.0` — same reason as the backend: without it, the dev server only listens inside the container and Docker's port mapping can't reach it.
+ 
+### 3.2 — `frontend/vite.config.js`
+ 
+Right-click `frontend` → **New File** → `vite.config.js`. Paste:
+ 
+```js
+export default {
+  server: {
+    host: '0.0.0.0',
+    port: 5173,
+    strictPort: true
+  }
+};
+```
+ 
+### 3.3 — `frontend/index.html`
+ 
+Right-click `frontend` → **New File** → `index.html`. Paste:
+ 
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Exercise Frontend</title>
+</head>
+<body>
+  <h1>Docker Compose Exercise</h1>
+  <button id="callBackend">Call Backend</button>
+  <p id="result"></p>
+ 
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
+```
+ 
+### 3.4 — `frontend/src/main.js`
+ 
+Right-click `frontend` → **New Folder** → `src`. Right-click `src` → **New File** → `main.js`. Paste:
+ 
+```js
+document.getElementById('callBackend').addEventListener('click', async () => {
+  const resultEl = document.getElementById('result');
+  resultEl.textContent = 'Loading...';
+ 
+  try {
+    const response = await fetch('http://localhost:3000/api/hello');
+    const data = await response.json();
+    resultEl.textContent = data.message;
+  } catch (err) {
+    resultEl.textContent = `Error: ${err.message}`;
+  }
+});
+```
+ 
+Note the URL is `http://localhost:3000` — the browser runs on your host machine, not inside Docker's network, so it must use `localhost` plus the mapped port, never the Compose service name.
+ 
+### 3.5 — `frontend/Dockerfile`
+ 
+Right-click `frontend` → **New File** → `Dockerfile`. Paste:
+ 
+```dockerfile
+FROM node:20-alpine
+ 
+WORKDIR /app
+ 
+COPY package*.json ./
+RUN npm install
+ 
+COPY . .
+ 
+EXPOSE 5173
+ 
+CMD ["npm", "run", "dev"]
+```
+ 
+---
+ 
+## Step 4: Create docker-compose.yml
+ 
+Right-click the root `exercise-app` folder (not inside `backend` or `frontend`) → **New File** → `docker-compose.yml`. Paste:
+ 
+```yaml
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+ 
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+```
+ 
+Your final file tree should now match the structure shown in Step 1.
+ 
+---
+ 
+## Step 5: Build and run everything
+ 
+In the VS Code terminal, from the `exercise-app` root:
+ 
 ```bash
 docker compose up --build
 ```
  
-Open `http://localhost:3000`, click your button, and confirm the frontend successfully calls the backend.
+`--build` tells Compose to build both images from their Dockerfiles before starting containers — this is the only "build" command you need; there's no separate `docker build` step.
  
-> ⚠️ **Common gotcha:** if your frontend JS calls the backend using a Docker service name (like `http://backend:5000`), it will fail — because that fetch runs in the *browser*, which isn't on the Docker network. From the browser, you need `http://localhost:5000`. Service names only work for *container-to-container* traffic (e.g. backend-to-database).
- 
----
- 
-## Part 4 — Add a database
- 
-**Task 4.1:** Add a third service to `docker-compose.yml` using the `postgres:16-alpine` image. Set environment variables for user, password, and database name.
- 
-**Task 4.2:** Add a named `volume` so your database data survives `docker compose down`.
- 
-**Task 4.3:** In `docker-compose.yml`, make sure `backend` and `db` share a network (or rely on Compose's default network — all services in one file share one automatically).
- 
-**Task 4.4:** Update your backend's `/api/hello` route to instead query the database — even something trivial like `SELECT NOW()` — and return the result. Connect to the DB using the **service name** (e.g. `db`) as the host, not `localhost`.
- 
-**Checkpoint:** Run `docker compose up --build` again. The backend should now successfully reach Postgres using the service name.
+Watch the terminal output — you should see npm install logs for both `frontend` and `backend` scroll by, followed by both services logging that they're listening.
  
 ---
  
-## Part 5 — Stretch goals (pick any)
+## Step 6: Verify it works
  
-1. **Healthchecks:** Add a `healthcheck` to the `db` service and use `depends_on: condition: service_healthy` on the backend, so it waits for Postgres to actually be ready — not just started.
-2. **Environment files:** Move your hardcoded credentials into a `.env` file and reference them in `docker-compose.yml` with `${VARIABLE_NAME}`.
-3. **Multi-stage build:** Convert the frontend Dockerfile into a multi-stage build — one stage to `npm run build` a real frontend framework (Vite/React), and a second, smaller `nginx` stage that only copies the built output.
-4. **Rebuild one service:** Practice `docker compose build backend` followed by `docker compose up -d` to redeploy just the backend without restarting everything.
-5. **Logs & debugging:** Use `docker compose logs -f backend` to tail backend logs, and `docker compose exec backend sh` to open a shell inside the running container.
+1. Open `http://localhost:3000/api/hello` in a browser → you should see:
+```json
+   {"message":"Hello from the backend!"}
+```
+2. Open `http://localhost:5173` → you should see the page with the "Call Backend" button.
+3. Click the button → it should display **"Hello from the backend!"** on the page.
+If the button click fails, open the browser's dev tools console (F12) and read the actual error before changing anything — it will usually say exactly what's wrong (wrong port, CORS, or the backend container not running).
+ 
 ---
  
-## Self-check questions
+## Step 7: Shut it down
  
-Answer these in your own words before checking solutions:
+In the terminal, press `Ctrl+C` to stop the running containers, then:
  
-1. Why do we `COPY package.json` and run `npm install` *before* `COPY . .` in a Dockerfile?
-2. Why can the backend reach the database using the hostname `db`, but the browser can't reach the backend using the hostname `backend`?
-3. What's the difference between `EXPOSE` in a Dockerfile and the `ports:` mapping in `docker-compose.yml`?
-4. If you change your backend's source code, do you need to rebuild the frontend image too? Why or why not?
-5. What happens to your Postgres data if you run `docker compose down` vs. `docker compose down -v`?
+```bash
+docker compose down
+```
+ 
+Confirm nothing is left running:
+ 
+```bash
+docker ps
+```
+ 
 ---
  
-## Solution notes (self-grade)
+## Step 8: Practice rebuilding through Compose
  
-<details>
-<summary>Click to expand hints</summary>
-- **Q1:** Docker caches layers. If dependencies rarely change but code changes often, copying `package.json` first means `npm install` only reruns when dependencies actually change — not on every code edit.
-- **Q2:** Docker's internal DNS (service names) only resolves *inside* the Docker network, between containers. Your browser runs on your host machine, outside that network, so it must use `localhost` + the mapped port.
-- **Q3:** `EXPOSE` is documentation/metadata — it doesn't actually publish a port to your host. `ports:` in Compose is what actually maps a container port to a host port you can reach.
-- **Q4:** No — they're independent images built from independent contexts. Only `docker compose build backend` (or a full rebuild) is needed.
-- **Q5:** `down` stops and removes containers/networks but keeps volumes (data persists). `down -v` also removes volumes — your database data is gone.
-</details>
+Open `backend/server.js` in VS Code and change the message string to something else, e.g. `'Hello from the UPDATED backend!'`. Save the file.
+ 
+Rebuild and restart:
+ 
+```bash
+docker compose up --build
+```
+ 
+Refresh `http://localhost:5173`, click the button again, and confirm the new message appears.
+ 
+To rebuild only the backend (faster, since the frontend hasn't changed):
+ 
+```bash
+docker compose build backend
+docker compose up -d
+```
+ 
+---
+ 
+## Reference: what each part does
+ 
+| File | Purpose |
+|---|---|
+| `backend/Dockerfile` | Builds the backend image: Node base, installs deps, copies code, runs `npm start` |
+| `frontend/Dockerfile` | Builds the frontend image: Node base, installs deps, copies code, runs `npm run dev` (Vite) |
+| `docker-compose.yml` | Defines both services, tells Compose where each Dockerfile/context is, and maps host ports to container ports |
+| `vite.config.js` | Forces Vite to bind to `0.0.0.0` so the container's port mapping can reach it |
+| `server.js`'s `'0.0.0.0'` listen | Same reason, for the Express server |
+| `cors` middleware | Lets the browser (on `localhost:5173`) call the backend (on `localhost:3000`) — different ports count as different origins |
+ 
+**Key command reference:**
+ 
+```bash
+docker compose up --build     # build (if needed) and start everything, logs in foreground
+docker compose up --build -d  # same, but detached (runs in background)
+docker compose build backend  # rebuild just one service's image
+docker compose logs -f backend # tail one service's logs
+docker compose exec backend sh # open a shell inside the running backend container
+docker compose down           # stop and remove containers + network
+docker compose down -v        # also remove volumes (irrelevant here, no db yet)
+```
+ 
+---
+ 
+## Optional next step: add a database
+ 
+If you want to extend this, add a `db` service using `postgres:16-alpine`, give it a named volume, and point the backend at it using `DB_HOST=db` (the Compose service name — this works for container-to-container traffic, unlike the browser calls above). Ask if you'd like this version fully written out too.
